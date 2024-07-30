@@ -1,1 +1,1 @@
-Welcome to the phoenix wiki!
+Welcome to the Arize-Phoenix wiki!
