@@ -301,14 +301,16 @@ While the second approach is appealing simple, it still lets bad actors convert 
 
 🚧 This section is in progress.
 
-## [New Database Tables](https://link.excalidraw.com/readonly/JANA9AQ5qRi2zITxNCrD)
+## [New Database Tables](https://link.excalidraw.com/readonly/XzNk8DKB4vkq3mok6ehq)
 
-We will need two new tables:
+We will add several new database tables.
 
-- a `users` table
-- a `tokens` table containing both kinds of API keys (system and user) in addition to password reset tokens
-
-Two columns of the `tokens` table have optional foreign key relations to the `users` table:
-
-- `user_id` represents the relation between user API keys and the user they refer to and cascade delete upon deletion of a user. This ensures that all of a user's user API keys are cleaned up when the user is deleted.
-- `created_by` represents the user who created the token and exists for auditing purposes. This field is set to null if that user is subsequently deleted to ensure that system API keys are not deleted when the user who created them is deleted.
+- A `user_roles` table that will initially define three roles:
+  - system: the role take by the system user described below
+  - admin
+  - general: non-admin users
+- A `users` table with a foreign key relation to the `user_roles` table
+  - The `users` table will come pre-populated with a *system user*, the only user in the table granted the system role, who is the user associated with system API keys.
+  - There may also be an initial admin user with a default password (if we wish to support this first-touch flow).
+- An `api_keys` table containing both kinds of API keys (system and user). This table includes information such as name, description, and expiry that will be displayed in the UI.
+- Separate tables for access, refresh, and password reset tokens. The motivation for using separate tables here is to be able to apply different retention policies on each.
