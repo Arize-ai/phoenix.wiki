@@ -82,7 +82,7 @@ Users will configure SMTP relay services via the following environment variables
 For example,
 
 ```
-PHOENIX_SMTP_ENABLED=true
+PHOENIX_ENABLE_SMTP=true
 PHOENIX_SMTP_HOST=smtp.example.com
 PHOENIX_SMTP_USER=user@example.com
 PHOENIX_SMTP_PASSWORD=supersecretpassword
@@ -295,3 +295,5 @@ We will add several new database tables.
   - There may also be an initial admin user with a default password (if we wish to support this first-touch flow).
 - An `api_keys` table containing both kinds of API keys (system and user). This table includes information such as name, description, and expiry that will be displayed in the UI.
 - Separate tables for access, refresh, and password reset tokens. The motivation for using separate tables here is to be able to apply different retention policies on each. The purpose of these tables is to track whether individual tokens have been used, since they must be single-use only.
+
+To avoid a long-lived feature branch and to give ourselves the flexibility to dogfood the table structure, we can try having a `PHOENIX_DANGEROUSLY_ENABLE_EXPERIMENTAL_AUTH` setting (a precursor to `PHOENIX_ENABLE_AUTH`) that would run the migration containing the new auth-related tables (we would configure this migration to not run otherwise).
