@@ -262,8 +262,6 @@ When validating an API key, checking that the API key has not expired does not g
 
 ## Password Recovery URL
 
-🔒 **Recommendation:** Store password refresh tokens in the `tokens` table and remove them once they have been used.
-
 The password recovery URL sent via a configured SMTP relay will have as a query parameter a JWT containing the user ID and a short lifespan (e.g., 15 minutes). Its payload might look like:
 
 ```json
@@ -275,17 +273,6 @@ The password recovery URL sent via a configured SMTP relay will have as a query 
 ```
 
 In this case, "sub" refers to the database ID of the user. Once again, JWTs are preferred to randomly generated hashes because they enable expired and invalid tokens to be rejected without querying the database.
-
-Unlike other tokens, an important requirement of password reset tokens is that they are valid for one use only. To provide this guarantee, we can:
-
-- store password reset tokens in the `tokens` table
-- validate the JWT
-- if valid and not expired, check if the token is in the `tokens` table (importantly, don't rely on caching here)
-- delete the token from the table once it has been used
-
-Alternatively, there is an interesting trick for creating [single-use password reset JWTs](https://www.jbspeakr.cc/howto-single-use-jwt/) without introducing additional state. By signing the JWT with the user's password hash, which changes after password reset, you can guarantee that the token is valid for one use only (note that this guarantee only holds if we use user-specific salts and regenerate the salt upon password reset, otherwise, the password hash won't change if the user enters the same password as before). This approach is appealingly simple. It does suffer from a security flaw, which is that any bad actor with access to a user's password hash can create a password reset JWT to gain access to the system. But this particular flaw is mainly a concern when the authorization database is separate from the resource database. In our case, the two are one and the same, so if a bad actor manages to gain access to the password hashes in the `users` table, they have probably already gained access to tables containing sensitive data. So signing the JWT with the user's password hash might not be as bad as it seems.
-
-While the second approach is appealing simple, it still lets bad actors convert database access to one row of the `users` table into API and UI access, and for this reason, should be avoided.
 
 ## Caching Strategy
 
