@@ -124,38 +124,32 @@ As a last resort, admins should be able to reset their own forgotten passwords b
 
 ### Recovering from Security Breaches
 
-We will provide a guide to follow when admins suspect their database has been compromised. In this case, an admin should:
-
-- reset the secret to a new, randomly generated value
-- generate unique temporary passwords and salts for each user, compute hashed passwords, and update the users table
-- securely send the temporary passwords to each user with instructions to log in and reset their password immediately
-
-We will provide an example script to automate this process.
+We will provide a guide to follow when admins suspect their database has been compromised. In this case, an admin should first reset the secret to a new, randomly generated value. Doing this will invalidate all previously issued API keys and all passwords. We will provide instructions and code snippets for how to compute password hashes given a salt and password. The admin can then compute and update their own password hash in the `users` table to regain access to the UI and reset user passwords via the user administration page.
 
 ### Managing API Keys
 
-Phoenix's REST and GraphQL APIs must be accessible not only via a user session, but also programmatically. To facilitate this, Phoenix will issue API keys to our users.
+Phoenix's REST and GraphQL APIs must be accessible not only via a user session, but also programmatically. To facilitate this, Phoenix will issue two kinds of API keys, *user* and *system* API keys. As the name suggests, user API keys are associated with and act on behalf of the user to which they are issued. That user has the ability to view and delete their own user keys, and if the user is deleted, so are all of their associated user keys. A user might create their own user key into order to run an experiment in a notebook, for example.
 
-Users will be able to manage their API keys via an API key page, where they can:
+System keys, in contrast, act on behalf of the system as a whole rather than any particular user. They can only be created by admins, are not meaningfully associated with the admin who creates them except for auditing purposes, and do not disappear if that admin is deleted. A system key would be the recommended kind of key to use in programmatic interactions with Phoenix that do not involve a user (e.g., automated flows querying our REST APIs).
+
+General users will be able to manage their user API keys via an API key page, where they can:
 
 - create new API keys with:
   -  name
   -  optional description
-  -  key type (system vs. user)
   -  optional lifespan
 - view existing API keys:
   - name
   - description
-  - key type
   - last four characters of the key (to help disambiguate between multiple keys)
   - expiration date
   - whether the key is still valid (keys can be expired or can be invalid because the `PHOENIX_SECRET` was changed)
 - delete API keys
 
+Admins will be able to view a separate page showing all system keys.
+
 Requirements:
- - Users will be able to copy API keys upon creation, but the full key should no longer be visible after that.
- - User keys are tied to the user who creates the key and are for interactive sessions between a user and Phoenix APIs (e.g., when a user is running an experiment in a notebook). They should be automatically deleted when the user is deleted.
- - System keys are not tied to any particular user. They are intended to be used for programmatic interactions with Phoenix APIs where no user is involved (e.g., running a job to run an experiment in CI via the Phoenix REST API). Only admins should be able to create system keys, and system keys should continue to exist even if the users who created them delete their accounts.
+ - Users will be able to copy API keys upon creation, but the full key should not be visible after that.
  - Users should be able to delete individual keys without affecting other keys.
  - Invalidating the `PHOENIX_SECRET` should invalidate all previously issued API keys. This provides a simple mechanism to secure the API in the event of an attack.
 
@@ -180,7 +174,7 @@ The user stories and user flows above show how the REST and GraphQL APIs both re
 | GraphQL | using the UI | programmatic access to GraphQL API
 | REST | using the Swagger UI | using `phoenix.Client` or sending raw requests
 
-Access to these routes and resolvers will be controlled by `fastapi` [dependencies](https://fastapi.tiangolo.com/tutorial/dependencies/)/ [middleware](https://fastapi.tiangolo.com/tutorial/middleware/) and `strawberry` [permissions](https://strawberry.rocks/docs/guides/permissions).
+Access to these routes and resolvers will be controlled by `fastapi` [dependencies](https://fastapi.tiangolo.com/tutorial/dependencies/) and [middleware](https://fastapi.tiangolo.com/tutorial/middleware/). If we introduce scoped access at a later time (i.e., where users can access only a subset of our APIs), we can use `strawberry` [permissions](https://strawberry.rocks/docs/guides/permissions) to provide more granular access to specific GraphQL resolvers.
 
 Some non-sensitive routes will be left unsecured (e.g., `/healthz`, `/arize-phoenix-version`, static assets, etc.). We will add public `POST` routes for login and logout, e.g., `/login` and `/logout`. Since users need to be authenticated before they access our single-page React app, we'll need to serve a login form (i.e., templated HTML), e.g., on `GET /login`.
 
@@ -313,4 +307,4 @@ We will add several new database tables.
   - The `users` table will come pre-populated with a *system user*, the only user in the table granted the system role, who is the user associated with system API keys.
   - There may also be an initial admin user with a default password (if we wish to support this first-touch flow).
 - An `api_keys` table containing both kinds of API keys (system and user). This table includes information such as name, description, and expiry that will be displayed in the UI.
-- Separate tables for access, refresh, and password reset tokens. The motivation for using separate tables here is to be able to apply different retention policies on each.
+- Separate tables for access, refresh, and password reset tokens. The motivation for using separate tables here is to be able to apply different retention policies on each. The purpose of these tables is to track whether individual tokens have been used, since they must be single-use only.
